@@ -1,9 +1,7 @@
 # ESP32 IoT Monitor — DHT22 + OLED
 
 A beginner embedded project built in the [Wokwi](https://wokwi.com) simulator.
-An ESP32 reads temperature and humidity from a DHT22 sensor and displays the readings in real time on a 128×64 SSD1306 OLED screen, while also printing them to the Serial Monitor.
-
-![Simulation](simulation.png)
+An ESP32 reads temperature and humidity from a DHT22 sensor and displays the readings in real time on a 128×64 SSD1306 OLED screen, while also printing them to the Serial Monitor and triggering an alert when temperature exceeds 30°C.
 
 ## Overview
 - **Microcontroller:** ESP32
@@ -13,9 +11,10 @@ An ESP32 reads temperature and humidity from a DHT22 sensor and displays the rea
 
 ## Features
 - Real-time temperature (°C) and humidity (%) readings
-- Live OLED display using Adafruit GFX / SSD1306 libraries
-- Serial Monitor output at 115200 bps for debugging (`Temp: 24.00`)
-- 1-second refresh interval
+- Fault-tolerant `isnan()` check for failed sensor readings (displays error instead of `nan`)
+- High-temperature alert (> 30.0°C): turns on the onboard LED (`GPIO 2`) and displays `ALERT: HIGH TEMP!` on the OLED
+- Serial Monitor output at 115200 bps (`Temp: 24.0 C | Hum: 40.0 %`)
+- 2-second sampling interval matching DHT22 hardware specifications (0.5 Hz max)
 
 ## Wiring / Pinout
 
@@ -28,23 +27,21 @@ An ESP32 reads temperature and humidity from a DHT22 sensor and displays the rea
 | DHT22 | VCC | 3V3 | Power | 3.3V supply |
 | DHT22 | DATA | GPIO 15 | 1-Wire Digital | Sensor data |
 | DHT22 | GND | GND | Ground | Common ground |
+| Onboard LED | — | GPIO 2 | Digital Output | High-temp alarm indicator |
 
 ## Project Structure
-```
 ├── sketch.ino       # Main C++ firmware (setup & loop)
 ├── diagram.json     # Wokwi hardware schematic & wiring
-├── libraries.txt    # Library dependencies for Wokwi
-├── simulation.png   # Screenshot of running simulation
 └── README.md        # Documentation
-```
+
 
 ## How to Run
 
 **Method 1: Web Simulation (no hardware)**
 1. Import `sketch.ino` and `diagram.json` into Wokwi
-2. Add the libraries from `libraries.txt` via Library Manager
+2. Add `Adafruit SSD1306`, `Adafruit GFX Library`, and `DHT sensor library` via Library Manager
 3. Click Start Simulation
-4. Click the DHT22 module to adjust temperature/humidity sliders and watch the display update
+4. Click the DHT22 module to adjust temperature/humidity sliders and test the > 30°C alert
 
 **Method 2: Physical Hardware**
 1. Open the project in Arduino IDE
@@ -53,15 +50,16 @@ An ESP32 reads temperature and humidity from a DHT22 sensor and displays the rea
 4. Select ESP32 Dev Module, choose your COM port, and upload
 
 ## How It Works
-- `setup()` runs once at startup: starts Serial (115200), initializes the DHT sensor, and initializes the OLED. If the OLED fails to initialize, the program halts.
-- `loop()` repeats forever: reads temperature/humidity, prints temperature to Serial, clears and redraws the OLED, waits 1000 ms.
+- `setup()` runs once at startup: starts Serial (115200), configures the onboard LED (`GPIO 2`), initializes the DHT22 sensor, and initializes the OLED. If the OLED fails to initialize, the program halts.
+- `loop()` repeats every 2000 ms: reads temperature/humidity, guards against `NaN` errors, prints values to Serial, updates the high-temp alert (`GPIO 2` LED + OLED header), and redraws the OLED screen.
 
 ## What I Learned
 - Difference between `setup()` (run once, initialization) and `loop()` (runs repeatedly)
-- Why a sensor's DATA pin must connect to a GPIO (it sends digital pulses encoding the readings), not to power/ground
-- I2C addressing: `0x3C` is the OLED's address on the I2C bus, like a house number that lets the ESP32 talk to the right device
+- Why a sensor's DATA pin must connect to a GPIO (digital pulse signaling), and why sampling rate must respect hardware limits (2 s for DHT22)
+- Defensive embedded programming using `isnan()` to handle intermittent sensor read failures
+- I2C addressing: `0x3C` is the OLED's address on the I2C bus
 
 ## Future Improvements
-- [ ] Add LED alarm when temperature exceeds 30°C
-- [ ] Show warning message on OLED when threshold is exceeded
+- [x] Add LED alarm when temperature exceeds 30°C
+- [x] Show warning message on OLED when threshold is exceeded
 - [ ] Add °F display toggle
