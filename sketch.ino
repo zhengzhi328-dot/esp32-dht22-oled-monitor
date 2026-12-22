@@ -9,8 +9,9 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
 #define DHTPIN 15
 #define DHTTYPE DHT22
-#define LED_PIN 2              // ESP32 onboard LED
-#define TEMP_THRESHOLD 30.0    // High-temp alert threshold (°C)
+#define LED_PIN 2            // ESP32 onboard LED
+#define TEMP_ON  30.0        // Alert turns ON above 30.0°C
+#define TEMP_OFF 28.0        // Alert turns OFF at or below 28.0°C (2°C hysteresis)
 
 DHT dht(DHTPIN, DHTTYPE);
 
@@ -62,15 +63,20 @@ void loop() {
   Serial.print(hum, 1);
   Serial.println(" %");
 
-  // Check temperature threshold
-  bool highTempAlert = (temp > TEMP_THRESHOLD);
-  digitalWrite(LED_PIN, highTempAlert ? HIGH : LOW);
+  // Hysteresis logic to prevent LED/title flickering around 30°C
+  static bool alertOn = false;
+  if (temp > TEMP_ON) {
+    alertOn = true;
+  } else if (temp <= TEMP_OFF) {
+    alertOn = false;
+  }
+  digitalWrite(LED_PIN, alertOn ? HIGH : LOW);
 
   // Draw OLED UI
   display.clearDisplay();
   display.setTextSize(1);
   display.setCursor(0, 0);
-  display.println(highTempAlert ? "ALERT: HIGH TEMP!" : "Zhi's Monitor");
+  display.println(alertOn ? "ALERT: HIGH TEMP!" : "Zhi's Monitor");
   display.drawLine(0, 10, 128, 10, WHITE);
 
   display.setTextSize(2);
